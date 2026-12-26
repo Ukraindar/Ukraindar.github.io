@@ -52,16 +52,16 @@ async function update() {
       const [img, label, speed] = T[kind];
       const n = used[i.name] = (used[i.name] || 0) + 1;
       const from = [i.lat + Math.sin(n*2.4)*.07*Math.sqrt(n-1), i.lon + Math.cos(n*2.4)*.1*Math.sqrt(n-1)];
-      const to = i.target && [i.target.lat, i.target.lon];
+      // кожна ціль летить окремо: зсув і на старті, і на фініші
+      const to = i.target && [i.target.lat + from[0] - i.lat, i.target.lon + from[1] - i.lon];
       // нос картинки смотрит вверх; если на Bpla.png он смотрит иначе, поправьте NOSE
       const NOSE = 0;
       const turn = to && img === 'Bpla' ? Math.atan2((to[1]-from[1])*Math.cos(from[0]*Math.PI/180), to[0]-from[0])*180/Math.PI - NOSE : 0;
       const html = `<img src="${IMG + img}.png" alt="${label}" style="width:34px;height:34px;object-fit:contain;transform:rotate(${turn}deg)">`;
       const marker = L.marker(from, {icon:L.divIcon({html, iconSize:[34,34], className:'ico'})})
-        .bindPopup(`<b>${label}: ${esc(i.name)}${to ? ' → ' + esc(i.target.name) : ''}</b><br>${esc(i.text)}<br><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.channel)}</a>`)
+        .bindPopup(`<b>${label}: ${esc(i.name)}${to ? ' → ' + esc(i.target.name) : ''}</b>${i.guessed ? '<br><i>Звідки летить не написано, напрямок умовний</i>' : ''}<br>${esc(i.text)}<br><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.channel)}</a>`)
         .addTo(layer);
-      const line = to && L.polyline([from, to], {color:'#ffd23f', weight:2, dashArray:'6 8'}).addTo(layer);
-      live.push({born, from, to, speed, marker, line});
+      live.push({born, from, to, speed, marker});
     });
     move();
     if (data.failed.length) show('⚠️', 'Не читаются каналы: ' + data.failed.join(', '));
@@ -75,7 +75,7 @@ async function update() {
 function move() {
   const now = Date.now() + offset;
   live = live.filter(o => {
-    if (now - o.born > MAX_AGE) { layer.removeLayer(o.marker); if (o.line) layer.removeLayer(o.line); return false; }
+    if (now - o.born > MAX_AGE) { layer.removeLayer(o.marker); return false; }
     if (o.to) {
       const km = Math.hypot((o.to[0]-o.from[0])*111, (o.to[1]-o.from[1])*72);
       const k = Math.min(1, Math.max(0, Math.min(now - o.born, MAX_AGE) / 3600000 * o.speed / km));
