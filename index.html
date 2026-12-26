@@ -80,7 +80,7 @@ async function update() {
       const marker = L.marker(from, {icon:L.divIcon({html, iconSize:[34,34], className:'ico'})})
         .bindPopup(`<b>${label}: ${esc(i.name)}${to ? ' → ' + esc(i.target.name) : ''}</b>${i.tracked ? '<br><i>Курс змінено за попереднім повідомленням (припущення)</i>' : ''}${i.guessed ? '<br><i>Звідки летить не написано, напрямок умовний</i>' : ''}<br>${esc(i.text)}<br><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.channel)}</a>`)
         .addTo(layer);
-      live.push({born, from, to, speed, marker, life: kind === 'kab' ? 2 * 60000 : MAX_AGE});
+      live.push({born, from, to, speed, marker, life: kind === 'kab' ? 5 * 60000 : MAX_AGE});
       }
     });
     move();
