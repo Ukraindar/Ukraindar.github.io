@@ -22,7 +22,7 @@
 const API = 'https://server.rold-corporation.workers.dev/';
 const IMG = 'https://raw.githubusercontent.com/Ukraindar/Ukraindar.github.io/refs/heads/main/';
 // [картинка, название, примерная скорость км/ч]
-const T = {shahed:['Bpla','Шахед',220],drone:['Bpla','БпЛА',180],fpv:['Fpv','FPV',90],missile:['Raketa','Ракета',900],ballistic:['Raketa','Баллистика',3000],kab:['Kab','КАБ',140]};
+const T = {shahed:['Bpla','Шахед',600],drone:['Bpla','БпЛА',500],fpv:['Fpv','FPV',60],missile:['Raketa','Ракета',2500],ballistic:['Raketa','Баллистика',6000],kab:['Kab','КАБ',750]};
 const MAX_AGE = 10 * 60000;
 let live = [], offset = 0; // offset: разница часов устройства и сервера
 const map = L.map('map').setView([49, 31.5], 6);
@@ -59,7 +59,7 @@ async function update() {
       const turn = to && img === 'Bpla' ? Math.atan2((to[1]-from[1])*Math.cos(from[0]*Math.PI/180), to[0]-from[0])*180/Math.PI - NOSE : 0;
       const html = `<img src="${IMG + img}.png" alt="${label}" style="width:34px;height:34px;object-fit:contain;transform:rotate(${turn}deg)">`;
       const marker = L.marker(from, {icon:L.divIcon({html, iconSize:[34,34], className:'ico'})})
-        .bindPopup(`<b>${label}: ${esc(i.name)}${to ? ' → ' + esc(i.target.name) : ''}</b>${i.guessed ? '<br><i>Звідки летить не написано, напрямок умовний</i>' : ''}<br>${esc(i.text)}<br><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.channel)}</a>`)
+        .bindPopup(`<b>${label}: ${esc(i.name)}${to ? ' → ' + esc(i.target.name) : ''}</b>${i.tracked ? '<br><i>Курс змінено за попереднім повідомленням (припущення)</i>' : ''}${i.guessed ? '<br><i>Звідки летить не написано, напрямок умовний</i>' : ''}<br>${esc(i.text)}<br><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.channel)}</a>`)
         .addTo(layer);
       live.push({born, from, to, speed, marker});
     });
