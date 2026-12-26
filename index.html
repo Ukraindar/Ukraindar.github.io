@@ -22,7 +22,7 @@
 const API = 'https://server.rold-corporation.workers.dev/';
 const IMG = 'https://raw.githubusercontent.com/Ukraindar/Ukraindar.github.io/refs/heads/main/';
 // [картинка, название, примерная скорость км/ч]
-const T = {shahed:['Bpla','Шахед',600],drone:['Bpla','БпЛА',500],fpv:['Fpv','FPV',60],missile:['Raketa','Ракета',2500],ballistic:['Raketa','Баллистика',6000],kab:['Kab','КАБ',750]};
+const T = {shahed:['Bpla','Шахед',1440],drone:['Bpla','БпЛА',1200],fpv:['Fpv','FPV',150],missile:['Raketa','Ракета',6000],ballistic:['Raketa','Баллистика',14000],kab:['Kab','КАБ',1800]};
 const MAX_AGE = 10 * 60000;
 let live = [], offset = 0; // offset: разница часов устройства и сервера
 const map = L.map('map').setView([49, 31.5], 6);
@@ -80,7 +80,7 @@ async function update() {
       const marker = L.marker(from, {icon:L.divIcon({html, iconSize:[34,34], className:'ico'})})
         .bindPopup(`<b>${label}: ${esc(i.name)}${to ? ' → ' + esc(i.target.name) : ''}</b>${i.tracked ? '<br><i>Курс змінено за попереднім повідомленням (припущення)</i>' : ''}${i.guessed ? '<br><i>Звідки летить не написано, напрямок умовний</i>' : ''}<br>${esc(i.text)}<br><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.channel)}</a>`)
         .addTo(layer);
-      live.push({born, from, to, speed, marker});
+      live.push({born, from, to, speed, marker, life: kind === 'kab' ? 2 * 60000 : MAX_AGE});
       }
     });
     move();
@@ -95,7 +95,7 @@ async function update() {
 function move() {
   const now = Date.now() + offset;
   live = live.filter(o => {
-    if (now - o.born > MAX_AGE) { layer.removeLayer(o.marker); return false; }
+    if (now - o.born > o.life) { layer.removeLayer(o.marker); return false; }
     if (o.to) {
       const km = Math.hypot((o.to[0]-o.from[0])*111, (o.to[1]-o.from[1])*72);
       const k = Math.min(1, Math.max(0, Math.min(now - o.born, MAX_AGE) / 3600000 * o.speed / km));
