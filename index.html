@@ -9,7 +9,9 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css">
 <style>
   html,body,#map{height:100%;margin:0;background:#14263a}
-  .ico{font-size:22px;text-align:center;line-height:28px;background:none;border:0}
+  .ico{object-fit:contain}
+  .lost{background:#222;color:#bbb;border:1px solid #555;font-size:11px;padding:1px 4px}
+  .lost::before{display:none}
   #warn{position:fixed;top:10px;right:10px;z-index:1000;font-size:32px}
 </style>
 </head>
@@ -20,7 +22,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js"></script>
 <script>
 const API = 'https://server.rold-corporation.workers.dev/';
-const T = {shahed:['🛵','Шахед'],drone:['🛸','Дрон'],missile:['🚀','Ракета'],ballistic:['☄️','Баллистика'],kab:['💣','КАБ']};
+const IMG = 'https://raw.githubusercontent.com/Ukraindar/Ukraindar.github.io/refs/heads/main/';
+// [картинка, название, примерная скорость км/ч]
+const T = {shahed:['Bpla','Шахед',180],drone:['Bpla','БпЛА',150],fpv:['Fpv','FPV',100],missile:['Raketa','Ракета',800],ballistic:['Raketa','Баллистика',3000],kab:['Kab','КАБ',800]};
+const MAX_AGE = 2 * 60000;
+let live = [], offset = 0; // offset: разница часов устройства и сервера
 const map = L.map('map').setView([49, 31.5], 6);
 L.maplibreGL({style:'https://tiles.openfreemap.org/styles/dark'}).addTo(map);
 map.attributionControl.addAttribution('OpenFreeMap © OpenMapTiles, data © OpenStreetMap');
@@ -38,27 +44,50 @@ async function update() {
     if (!r.ok) throw new Error();
     const data = await r.json();
     layer.clearLayers();
+    offset = Date.parse(data.updated) - Date.now();
+    live = [];
     const used = {};
     data.items.forEach(i => {
-      const [icon, label] = T[i.type];
+      const born = Date.parse(i.time);
+      const kind = /fpv|фпв/i.test(i.text) ? 'fpv' : i.type;
+      const [img, label, speed] = T[kind];
       const n = used[i.name] = (used[i.name] || 0) + 1;
-      const pos = [i.lat + Math.sin(n*2.4)*.07*Math.sqrt(n-1), i.lon + Math.cos(n*2.4)*.1*Math.sqrt(n-1)];
-      const age = Math.max(0, Math.round((Date.now() - Date.parse(i.time)) / 60000));
-      const title = `${icon} ${label}: ${esc(i.name)}${i.target ? ' → ' + esc(i.target.name) : ''}`;
-      const marker = L.marker(pos, {icon:L.divIcon({html:icon, className:'ico', iconSize:[28,28]}), opacity: Math.max(.4, 1 - age/40)})
-        .bindPopup(`<b>${title}</b><br>${esc(i.text)}<br><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.channel)}</a>, ${age} мин назад`)
+      const from = [i.lat + Math.sin(n*2.4)*.07*Math.sqrt(n-1), i.lon + Math.cos(n*2.4)*.1*Math.sqrt(n-1)];
+      const to = i.target && [i.target.lat, i.target.lon];
+      const marker = L.marker(from, {icon:L.icon({iconUrl:IMG + img + '.png', iconSize:[34,34], className:'ico'}), alt:label})
+        .bindPopup(`<b>${label}: ${esc(i.name)}${to ? ' → ' + esc(i.target.name) : ''}</b><br>${esc(i.text)}<br><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.channel)}</a>`)
         .addTo(layer);
-      if (i.target) L.polyline([pos, [i.target.lat, i.target.lon]], {color:'#ffd23f', weight:2, dashArray:'6 8'}).addTo(layer);
+      const line = to && L.polyline([from, to], {color:'#ffd23f', weight:2, dashArray:'6 8'}).addTo(layer);
+      live.push({born, from, to, speed, marker, line});
     });
+    move();
     if (data.failed.length) show('⚠️', 'Не читаются каналы: ' + data.failed.join(', '));
-    else if (!data.items.length) show('💤', 'Воркер работает, но свежих целей в сообщениях не распознано. Это не отбой тревоги.');
+    else if (!live.length) show('💤', 'Нет распознанных целей в сообщениях за 30 минут. Это не отбой тревоги.');
     else show('');
   } catch {
     show('⚠️', 'Воркер не отвечает: ' + API);
   }
 }
+// помечает старше 2 минут и двигает цели с направлением (расчётно!)
+function move() {
+  const now = Date.now() + offset;
+  live.forEach(o => {
+    const lost = now - o.born > MAX_AGE;
+    if (lost && !o.lost) {
+      o.lost = true;
+      o.marker.setOpacity(.45).bindTooltip('Можливо зникла', {permanent:true, direction:'bottom', offset:[0,14], className:'lost'});
+      if (o.line) layer.removeLayer(o.line);
+    }
+    if (o.to) {
+      const km = Math.hypot((o.to[0]-o.from[0])*111, (o.to[1]-o.from[1])*72);
+      const k = Math.min(1, Math.max(0, Math.min(now - o.born, MAX_AGE) / 3600000 * o.speed / km));
+      o.marker.setLatLng([o.from[0] + (o.to[0]-o.from[0])*k, o.from[1] + (o.to[1]-o.from[1])*k]);
+    }
+  });
+}
 update();
-setInterval(update, 20000);
+setInterval(update, 15000);
+setInterval(move, 1000);
 </script>
 </body>
 </html>
