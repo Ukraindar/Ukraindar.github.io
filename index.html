@@ -65,6 +65,9 @@ async function update() {
       if (Date.parse(data.updated) - born > MAX_AGE) return;
       const kind = /fpv|фпв/i.test(i.text) ? 'fpv' : i.type;
       const [img, label, speed] = T[kind];
+      // «КАБи» / «КАБы» = малюємо 2 значки (насправді їх може бути й більше)
+      const two = kind === 'kab' && /(^|[^а-яіїєґ])каб[иы]([^а-яіїєґ]|$)/i.test(i.text);
+      for (let copy = 0; copy < (two ? 2 : 1); copy++) {
       const n = used[i.name] = (used[i.name] || 0) + 1;
       const from = [i.lat + Math.sin(n*2.4)*.07*Math.sqrt(n-1), i.lon + Math.cos(n*2.4)*.1*Math.sqrt(n-1)];
       // кожна ціль летить окремо: зсув і на старті, і на фініші
@@ -73,11 +76,12 @@ async function update() {
       const NOSE = 0;
       const turn = to && img === 'Bpla' ? Math.atan2((to[1]-from[1])*Math.cos(from[0]*Math.PI/180), to[0]-from[0])*180/Math.PI - NOSE
         : img === 'Bpla' ? [...i.name].reduce((a, c) => a + c.charCodeAt(0)*47, 0) % 360 : 0; // без курсу: для краси
-      const html = `<img src="${IMG + img}.png" alt="${label}" style="width:34px;height:34px;object-fit:contain;transform:rotate(${turn}deg)">${count > 1 ? `<b style="position:absolute;right:-6px;top:-6px;background:#e63946;color:#fff;border-radius:9px;padding:0 5px;font:bold 11px/16px system-ui">${count}</b>` : ''}`;
+      const html = `<img src="${IMG + img}.png" alt="${label}" style="width:34px;height:34px;object-fit:contain;transform:rotate(${turn}deg)">${count > (two ? 2 : 1) ? `<b style="position:absolute;right:-6px;top:-6px;background:#e63946;color:#fff;border-radius:9px;padding:0 5px;font:bold 11px/16px system-ui">${count}</b>` : ''}`;
       const marker = L.marker(from, {icon:L.divIcon({html, iconSize:[34,34], className:'ico'})})
         .bindPopup(`<b>${label}: ${esc(i.name)}${to ? ' → ' + esc(i.target.name) : ''}</b>${i.tracked ? '<br><i>Курс змінено за попереднім повідомленням (припущення)</i>' : ''}${i.guessed ? '<br><i>Звідки летить не написано, напрямок умовний</i>' : ''}<br>${esc(i.text)}<br><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.channel)}</a>`)
         .addTo(layer);
       live.push({born, from, to, speed, marker});
+      }
     });
     move();
     if (data.failed.length) show('⚠️', 'Не читаются каналы: ' + data.failed.join(', '));
