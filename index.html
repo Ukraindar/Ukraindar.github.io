@@ -45,7 +45,22 @@ async function update() {
     offset = Date.parse(data.updated) - Date.now();
     live = [];
     const used = {};
+    // одна ціль того ж типу в тому ж місці = один значок (кількість показуємо цифрою)
+    const groups = new Map();
     data.items.forEach(i => {
+      if (Date.parse(data.updated) - Date.parse(i.time) > MAX_AGE) return;
+      const p = i.target || i;
+      // Шахед = БпЛА: один канал пише так, інший інакше; те саме село в межах 30 км
+      const family = /fpv|фпв/i.test(i.text) ? 'fpv' : i.type === 'shahed' ? 'drone' : i.type;
+      const key = family + '|' + p.name.toLowerCase().replace(/[аяуюіи]$/, '');
+      let g = [...groups.values()].find(g => g.key === key && Math.hypot((g.lat - p.lat)*111, (g.lon - p.lon)*72) < 30);
+      if (!g) groups.set(groups.size, g = {key, lat:p.lat, lon:p.lon, item:i, posts:{}});
+      // беремо повідомлення, де відомий курс
+      if (i.target && !i.guessed && (!g.item.target || g.item.guessed)) g.item = i;
+      g.posts[i.url] = (g.posts[i.url] || 0) + 1;
+    });
+    groups.forEach(({item:i, posts}) => {
+      const count = Math.max(...Object.values(posts));
       const born = Date.parse(i.time);
       if (Date.parse(data.updated) - born > MAX_AGE) return;
       const kind = /fpv|фпв/i.test(i.text) ? 'fpv' : i.type;
@@ -56,8 +71,9 @@ async function update() {
       const to = i.target && [i.target.lat + from[0] - i.lat, i.target.lon + from[1] - i.lon];
       // нос картинки смотрит вверх; если на Bpla.png он смотрит иначе, поправьте NOSE
       const NOSE = 0;
-      const turn = to && img === 'Bpla' ? Math.atan2((to[1]-from[1])*Math.cos(from[0]*Math.PI/180), to[0]-from[0])*180/Math.PI - NOSE : 0;
-      const html = `<img src="${IMG + img}.png" alt="${label}" style="width:34px;height:34px;object-fit:contain;transform:rotate(${turn}deg)">`;
+      const turn = to && img === 'Bpla' ? Math.atan2((to[1]-from[1])*Math.cos(from[0]*Math.PI/180), to[0]-from[0])*180/Math.PI - NOSE
+        : img === 'Bpla' ? [...i.name].reduce((a, c) => a + c.charCodeAt(0)*47, 0) % 360 : 0; // без курсу: для краси
+      const html = `<img src="${IMG + img}.png" alt="${label}" style="width:34px;height:34px;object-fit:contain;transform:rotate(${turn}deg)">${count > 1 ? `<b style="position:absolute;right:-6px;top:-6px;background:#e63946;color:#fff;border-radius:9px;padding:0 5px;font:bold 11px/16px system-ui">${count}</b>` : ''}`;
       const marker = L.marker(from, {icon:L.divIcon({html, iconSize:[34,34], className:'ico'})})
         .bindPopup(`<b>${label}: ${esc(i.name)}${to ? ' → ' + esc(i.target.name) : ''}</b>${i.tracked ? '<br><i>Курс змінено за попереднім повідомленням (припущення)</i>' : ''}${i.guessed ? '<br><i>Звідки летить не написано, напрямок умовний</i>' : ''}<br>${esc(i.text)}<br><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.channel)}</a>`)
         .addTo(layer);
